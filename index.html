@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VidarbhaKesar | Wrestling</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
+header{background:#171717;padding:18px;text-align:center;border-bottom:2px solid #c69b36}
+header h1{color:#e5b94e;margin:0;font-size:27px}
+header p{color:#bbb;margin:7px 0 0}
+nav{display:flex;justify-content:center;gap:20px;padding:14px;background:#202020;flex-wrap:wrap}
+nav a{color:#f2c65b;text-decoration:none;font-weight:bold}
+.container{max-width:950px;margin:auto;padding:16px}
+h2{color:#edc45c;border-bottom:1px solid #59451d;padding-bottom:9px}
+.hero{background:linear-gradient(135deg,#33250b,#171717);padding:35px 18px;text-align:center;border-radius:12px;margin-top:15px}
+.hero h2{border:0;font-size:28px}
+.btn{background:#c99b32;color:#111;border:0;padding:11px 16px;border-radius:6px;font-weight:bold;cursor:pointer}
+.card{background:#1d1d1d;border:1px solid #393939;border-radius:10px;padding:15px;margin:14px 0}
+.card img{width:100%;max-height:280px;object-fit:cover;border-radius:8px}
+.muted{color:#aaa;font-size:14px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0 14px;border-radius:6px;border:1px solid #555;background:#292929;color:white}
+label{color:#e8c46d}
+form{background:#1d1d1d;padding:15px;border-radius:10px;margin:15px 0}
+#adminPanel{display:none}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
+footer{text-align:center;background:#1b1b1b;padding:22px;color:#aaa;margin-top:35px}
+</style>
+</head>
+<body>
+<header>
+<h1>🏆 VIDARBHAKESAR</h1>
+<p>विदर्भाची कुस्ती • विदर्भाचा अभिमान</p>
+</header>
+<nav>
+<a href="#home">Home</a>
+<a href="#events">Tournaments</a>
+<a href="#live">Live</a>
+<a href="#lots">Wrestling Lots</a>
+<a href="#admin">Admin</a>
+</nav>
+
+<div class="container">
+<section class="hero" id="home">
+<h2>Welcome to VidarbhaKesar</h2>
+<p>कुस्ती स्पर्धा, खेळाडू, वजन गट आणि Live सामने — एकाच ठिकाणी.</p>
+<a href="#events"><button class="btn">स्पर्धा पहा</button></a>
+</section>
+
+<section id="live">
+<h2>🔴 YouTube Live</h2>
+<div id="liveArea" class="card">सध्या Live लिंक उपलब्ध नाही.</div>
+</section>
+
+<section id="events">
+<h2>🏆 कुस्ती स्पर्धा</h2>
+<div id="eventList">स्पर्धांची माहिती लोड होत आहे...</div>
+</section>
+
+<section id="lots">
+<h2>🤼 कुस्तीचे वजन गट आणि जोड्या</h2>
+<div id="lotList">जोड्यांची माहिती लोड होत आहे...</div>
+</section>
+
+<section id="admin">
+<h2>🔐 Admin Login</h2>
+<form id="loginForm">
+<label>Email</label>
+<input id="email" type="email" required placeholder="Admin email">
+<label>Password</label>
+<input id="password" type="password" required placeholder="Admin password">
+<button class="btn">Login</button>
+<p id="loginMessage" class="muted"></p>
+</form>
+
+<div id="adminPanel">
+<h2>Admin Dashboard</h2>
+<p id="adminMessage" class="muted"></p>
+<button class="btn" id="logoutBtn">Logout</button>
+
+<form id="eventForm">
+<h3>नवीन स्पर्धा जोडा</h3>
+<label>स्पर्धेचे नाव</label>
+<input id="eventName" required>
+<label>दिनांक</label>
+<input id="eventDate" type="date">
+<label>ठिकाण</label>
+<input id="eventPlace">
+<label>YouTube Live URL (ऐच्छिक)</label>
+<input id="eventYoutube" type="url" placeholder="https://www.youtube.com/watch?v=...">
+<label>पोस्टर / फोटो</label>
+<input id="eventImage" type="file" accept="image/*">
+<button class="btn">स्पर्धा सेव्ह करा</button>
+</form>
+
+<form id="lotForm">
+<h3>कुस्तीची जोडी जोडा</h3>
+<label>वजन गट</label>
+<input id="lotWeight" required placeholder="उदा. 57 KG">
+<label>पहिल्या पैलवानाचे नाव</label>
+<input id="wrestler1" required>
+<label>दुसऱ्या पैलवानाचे नाव</label>
+<input id="wrestler2" required>
+<label>स्पर्धेचे नाव</label>
+<input id="lotEvent" placeholder="स्पर्धेचे नाव">
+<label>लॉटचा फोटो (ऐच्छिक)</label>
+<input id="lotImage" type="file" accept="image/*">
+<button class="btn">जोडी सेव्ह करा</button>
+</form>
+</div>
+</section>
+</div>
+
+<footer>© 2026 VidarbhaKesar | Wrestling Tournament Platform</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+
+<script>
+// STEP 1: Replace these example values with your Firebase Config.
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_AUTH_DOMAIN",
+  projectId: "PASTE_PROJECT_ID",
+  storageBucket: "PASTE_STORAGE_BUCKET",
+  messagingSenderId: "PASTE_MESSAGING_SENDER_ID",
+  appId: "PASTE_APP_ID"
+};
+
+// STEP 2: Add your Firebase Admin User UID here.
+const ADMIN_UID = "PASTE_ADMIN_UID";
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+const $ = id => document.getElementById(id);
+
+function showMessage(id,msg){$(id).textContent=msg;}
+
+function youtubeEmbed(url){
+  try{
+    const u=new URL(url);
+    let video="";
+    if(u.hostname.includes("youtu.be")) video=u.pathname.slice(1);
+    else video=u.searchParams.get("v");
+    if(!video && u.pathname.includes("/live/")) video=u.pathname.split("/live/")[1];
+    if(!video && u.pathname.includes("/embed/")) video=u.pathname.split("/embed/")[1];
+    return video ? `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(video)}" allowfullscreen></iframe>` : "";
+  }catch(e){return "";}
+}
+
+async function uploadImage(file,folder){
+  if(!file)return "";
+  if(file.size>8*1024*1024)throw new Error("फोटो 8 MB पेक्षा छोटी निवडा.");
+  const safeName=Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const ref=storage.ref(folder+"/"+safeName);
+  await ref.put(file);
+  return await ref.getDownloadURL();
+}
+
+auth.onAuthStateChanged(user=>{
+  const isAdmin=!!user && user.uid===ADMIN_UID;
+  $("adminPanel").style.display=isAdmin?"block":"none";
+  $("loginForm").style.display=isAdmin?"none":"block";
+  if(user && !isAdmin) showMessage("loginMessage","या अकाउंटला Admin परवानगी नाही.");
+  if(isAdmin) showMessage("adminMessage","Admin म्हणून Login झाले आहे.");
+});
+
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    await auth.signInWithEmailAndPassword($("email").value,$("password").value);
+    showMessage("loginMessage","Login यशस्वी!");
+  }catch(err){showMessage("loginMessage",err.message);}
+});
+
+$("logoutBtn").onclick=()=>auth.signOut();
+
+$("eventForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!auth.currentUser || auth.currentUser.uid!==ADMIN_UID)return;
+  try{
+    const image=await uploadImage($("eventImage").files[0],"event-posters");
+    await db.collection("events").add({
+      name:$("eventName").value.trim(),
+      date:$("eventDate").value,
+      place:$("eventPlace").value.trim(),
+      youtube:$("eventYoutube").value.trim(),
+      image:image,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    e.target.reset();
+    alert("स्पर्धा सेव्ह झाली!");
+  }catch(err){alert("Error: "+err.message);}
+});
+
+$("lotForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!auth.currentUser || auth.currentUser.uid!==ADMIN_UID)return;
+  try{
+    const image=await uploadImage($("lotImage").files[0],"lot-photos");
+    await db.collection("lots").add({
+      weight:$("lotWeight").value.trim(),
+      wrestler1:$("wrestler1").value.trim(),
+      wrestler2:$("wrestler2").value.trim(),
+      event:$("lotEvent").value.trim(),
+      image:image,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    e.target.reset();
+    alert("कुस्तीची जोडी सेव्ह झाली!");
+  }catch(err){alert("Error: "+err.message);}
+});
+
+db.collection("events").orderBy("createdAt","desc").onSnapshot(snapshot=>{
+  const items=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+  $("eventList").innerHTML=items.length?items.map(x=>`
+    <div class="card">
+      ${x.image?`<img src="${x.image}" alt="Tournament poster">`:""}
+      <h3>${escapeHTML(x.name)}</h3>
+      <p>${escapeHTML(x.date||"")}</p>
+      <p>${escapeHTML(x.place||"")}</p>
+      ${x.youtube?`<a href="${safeURL(x.youtube)}" target="_blank" rel="noopener">YouTube Live पाहा</a>`:""}
+    </div>`).join(""):"अजून स्पर्धा जोडलेली नाही.";
+  const live=items.find(x=>x.youtube);
+  $("liveArea").innerHTML=live?youtubeEmbed(live.youtube)||"YouTube लिंक उपलब्ध आहे.": "सध्या Live लिंक उपलब्ध नाही.";
+},err=>{$("eventList").textContent="माहिती लोड झाली नाही: "+err.message;});
+
+db.collection("lots").orderBy("createdAt","desc").onSnapshot(snapshot=>{
+  const items=snapshot.docs.map(d=>d.data());
+  $("lotList").innerHTML=items.length?items.map(x=>`
+    <div class="card">
+      <h3>${escapeHTML(x.weight||"")}</h3>
+      <p><b>${escapeHTML(x.wrestler1||"")}</b> 🆚 <b>${escapeHTML(x.wrestler2||"")}</b></p>
+      <p class="muted">${escapeHTML(x.event||"")}</p>
+      ${x.image?`<img src="${x.image}" alt="Wrestling lots">`:""}
+    </div>`).join(""):"अजून जोड्या जोडलेल्या नाहीत.";
+},err=>{$("lotList").textContent="माहिती लोड झाली नाही: "+err.message;});
+
+function escapeHTML(value){
+  return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function safeURL(value){
+  try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:"#";}catch(e){return "#";}
+}
+</script>
+</body>
+</html>
