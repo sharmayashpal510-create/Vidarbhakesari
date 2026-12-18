@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VidarbhaKesar | Wrestling</title>
+<title>VidarbhaKesari | Wrestling</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
@@ -96,18 +96,20 @@ footer{text-align:center;background:#1b1b1b;padding:22px;color:#aaa;margin-top:3
 </form>
 
 <form id="lotForm">
-<h3>कुस्तीची जोडी जोडा</h3>
-<label>वजन गट</label>
-<input id="lotWeight" required placeholder="उदा. 57 KG">
-<label>पहिल्या पैलवानाचे नाव</label>
-<input id="wrestler1" required>
-<label>दुसऱ्या पैलवानाचे नाव</label>
-<input id="wrestler2" required>
-<label>स्पर्धेचे नाव</label>
-<input id="lotEvent" placeholder="स्पर्धेचे नाव">
-<label>लॉटचा फोटो (ऐच्छिक)</label>
-<input id="lotImage" type="file" accept="image/*">
-<button class="btn">जोडी सेव्ह करा</button>
+  <h3>वजन गट आणि लॉट फोटो जोडा</h3>
+
+  <label>स्पर्धेचे नाव</label>
+  <select id="lotEvent" required>
+    <option value="">स्पर्धा निवडा</option>
+  </select>
+
+  <label>वजन गट</label>
+  <input id="lotWeight" required placeholder="उदा. 57 KG">
+
+  <label>लॉटचा फोटो</label>
+  <input id="lotImage" type="file" accept="image/*" required>
+
+  <button class="btn">लॉट सेव्ह करा</button>
 </form>
 </div>
 </section>
@@ -202,76 +204,289 @@ auth.onAuthStateChanged(user=>{
   if(isAdmin) showMessage("adminMessage","Admin म्हणून Login झाले आहे.");
 });
 
-$("loginForm").addEventListener("submit",async e=>{
+
+let editingEventId = null;
+let editingEventImage = "";
+let editingLotId = null;
+let editingLotImage = "";
+
+let currentEvents = [];
+let currentLots = [];
+
+function isAdmin() {
+  return auth.currentUser &&
+    auth.currentUser.uid === ADMIN_UID;
+}
+
+function renderEventOptions() {
+  const select = $("lotEvent");
+  const selected = select.value;
+
+  select.innerHTML =
+    '<option value="">स्पर्धा निवडा</option>' +
+    currentEvents.map(x =>
+      `<option value="${x.id}">${escapeHTML(x.name)}</option>`
+    ).join("");
+
+  if (currentEvents.some(x => x.id === selected)) {
+    select.value = selected;
+  }
+}
+
+function renderEvents() {
+  $("eventList").innerHTML = currentEvents.length
+    ? currentEvents.map(x => `
+      <div class="card">
+        ${x.image ? `<img src="${safeURL(x.image)}" alt="Tournament poster">` : ""}
+        <h3>${escapeHTML(x.name)}</h3>
+        <p>${escapeHTML(x.date || "")}</p>
+        <p>${escapeHTML(x.place || "")}</p>
+        ${x.youtube
+          ? `<a href="${safeURL(x.youtube)}" target="_blank" rel="noopener">YouTube Live पाहा</a>`
+          : ""}
+        ${isAdmin() ? `
+          <button class="btn" type="button" data-action="edit-event" data-id="${x.id}">Edit</button>
+          <button class="btn" type="button" data-action="delete-event" data-id="${x.id}">Delete</button>
+        ` : ""}
+      </div>
+    `).join("")
+    : "अजून स्पर्धा जोडलेली नाही.";
+
+  const live = currentEvents.find(x => x.youtube);
+  $("liveArea").innerHTML = live
+    ? youtubeEmbed(live.youtube) || "YouTube लिंक उपलब्ध आहे."
+    : "सध्या Live लिंक उपलब्ध नाही.";
+}
+
+function renderLots() {
+  $("lotList").innerHTML = currentLots.length
+    ? currentLots.map(x => `
+      <div class="card">
+        <h3>${escapeHTML(x.event || "स्पर्धा")}</h3>
+        <h4>${escapeHTML(x.weight || "")}</h4>
+        ${x.image ? `<img src="${safeURL(x.image)}" alt="Wrestling lots">` : ""}
+        ${isAdmin() ? `
+          <button class="btn" type="button" data-action="edit-lot" data-id="${x.id}">Edit</button>
+          <button class="btn" type="button" data-action="delete-lot" data-id="${x.id}">Delete</button>
+        ` : ""}
+      </div>
+    `).join("")
+    : "अजून लॉट फोटो जोडलेले नाहीत.";
+}
+
+$("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
-  try{
-    await auth.signInWithEmailAndPassword($("email").value,$("password").value);
-    showMessage("loginMessage","Login यशस्वी!");
-  }catch(err){showMessage("loginMessage",err.message);}
+  try {
+    await auth.signInWithEmailAndPassword(
+      $("email").value,
+      $("password").value
+    );
+    showMessage("loginMessage", "Login यशस्वी!");
+  } catch (err) {
+    showMessage("loginMessage", err.message);
+  }
 });
 
-$("logoutBtn").onclick=()=>auth.signOut();
+$("logoutBtn").onclick = () => auth.signOut();
 
-$("eventForm").addEventListener("submit",async e=>{
+$("eventForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if(!auth.currentUser || auth.currentUser.uid!==ADMIN_UID)return;
-  try{
-    const image=await uploadImage($("eventImage").files[0],"event-posters");
-    await db.collection("events").add({
-      name:$("eventName").value.trim(),
-      date:$("eventDate").value,
-      place:$("eventPlace").value.trim(),
-      youtube:$("eventYoutube").value.trim(),
-      image:image,
-      createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
+  if (!isAdmin()) return;
+
+  try {
+    const file = $("eventImage").files[0];
+    const image = file
+      ? await uploadImage(file, "event-posters")
+      : editingEventImage;
+
+    const data = {
+      name: $("eventName").value.trim(),
+      date: $("eventDate").value,
+      place: $("eventPlace").value.trim(),
+      youtube: $("eventYoutube").value.trim(),
+      image: image || ""
+    };
+
+    if (editingEventId) {
+      await db.collection("events").doc(editingEventId).update(data);
+      alert("स्पर्धा अपडेट झाली!");
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection("events").add(data);
+      alert("स्पर्धा सेव्ह झाली!");
+    }
+
+    editingEventId = null;
+    editingEventImage = "";
     e.target.reset();
-    alert("स्पर्धा सेव्ह झाली!");
-  }catch(err){alert("Error: "+err.message);}
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
 });
 
-$("lotForm").addEventListener("submit",async e=>{
+$("lotImage").required = false;
+
+$("lotForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if(!auth.currentUser || auth.currentUser.uid!==ADMIN_UID)return;
-  try{
-    const image=await uploadImage($("lotImage").files[0],"lot-photos");
-    await db.collection("lots").add({
-      weight:$("lotWeight").value.trim(),
-      wrestler1:$("wrestler1").value.trim(),
-      wrestler2:$("wrestler2").value.trim(),
-      event:$("lotEvent").value.trim(),
-      image:image,
-      createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
+  if (!isAdmin()) return;
+
+  try {
+    const eventId = $("lotEvent").value;
+    const selectedEvent = currentEvents.find(x => x.id === eventId);
+
+    if (!selectedEvent) {
+      alert("कृपया स्पर्धा निवडा.");
+      return;
+    }
+
+    const file = $("lotImage").files[0];
+
+    if (!file && !editingLotId) {
+      alert("लॉटचा फोटो निवडा.");
+      return;
+    }
+
+    const image = file
+      ? await uploadImage(file, "lot-photos")
+      : editingLotImage;
+
+    const data = {
+      weight: $("lotWeight").value.trim(),
+      event: selectedEvent.name,
+      eventId: selectedEvent.id,
+      image: image || ""
+    };
+
+    if (editingLotId) {
+      await db.collection("lots").doc(editingLotId).update(data);
+      alert("लॉट अपडेट झाला!");
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection("lots").add(data);
+      alert("लॉट फोटो सेव्ह झाला!");
+    }
+
+    editingLotId = null;
+    editingLotImage = "";
     e.target.reset();
-    alert("कुस्तीची जोडी सेव्ह झाली!");
-  }catch(err){alert("Error: "+err.message);}
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
 });
 
-db.collection("events").orderBy("createdAt","desc").onSnapshot(snapshot=>{
-  const items=snapshot.docs.map(d=>({id:d.id,...d.data()}));
-  $("eventList").innerHTML=items.length?items.map(x=>`
-    <div class="card">
-      ${x.image?`<img src="${x.image}" alt="Tournament poster">`:""}
-      <h3>${escapeHTML(x.name)}</h3>
-      <p>${escapeHTML(x.date||"")}</p>
-      <p>${escapeHTML(x.place||"")}</p>
-      ${x.youtube?`<a href="${safeURL(x.youtube)}" target="_blank" rel="noopener">YouTube Live पाहा</a>`:""}
-    </div>`).join(""):"अजून स्पर्धा जोडलेली नाही.";
-  const live=items.find(x=>x.youtube);
-  $("liveArea").innerHTML=live?youtubeEmbed(live.youtube)||"YouTube लिंक उपलब्ध आहे.": "सध्या Live लिंक उपलब्ध नाही.";
-},err=>{$("eventList").textContent="माहिती लोड झाली नाही: "+err.message;});
+// Tournament Edit / Delete
+$("eventList").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn || !isAdmin()) return;
 
-db.collection("lots").orderBy("createdAt","desc").onSnapshot(snapshot=>{
-  const items=snapshot.docs.map(d=>d.data());
-  $("lotList").innerHTML=items.length?items.map(x=>`
-    <div class="card">
-      <h3>${escapeHTML(x.weight||"")}</h3>
-      <p><b>${escapeHTML(x.wrestler1||"")}</b> 🆚 <b>${escapeHTML(x.wrestler2||"")}</b></p>
-      <p class="muted">${escapeHTML(x.event||"")}</p>
-      ${x.image?`<img src="${x.image}" alt="Wrestling lots">`:""}
-    </div>`).join(""):"अजून जोड्या जोडलेल्या नाहीत.";
-},err=>{$("lotList").textContent="माहिती लोड झाली नाही: "+err.message;});
+  const id = btn.dataset.id;
+  const event = currentEvents.find(x => x.id === id);
+  if (!event) return;
+
+  if (btn.dataset.action === "edit-event") {
+    editingEventId = id;
+    editingEventImage = event.image || "";
+
+    $("eventName").value = event.name || "";
+    $("eventDate").value = event.date || "";
+    $("eventPlace").value = event.place || "";
+    $("eventYoutube").value = event.youtube || "";
+
+    window.scrollTo(0, 0);
+  }
+
+  if (btn.dataset.action === "delete-event") {
+    if (!confirm("ही स्पर्धा आणि तिचे सर्व Lots Delete करायचे आहेत का?")) return;
+
+    try {
+      const related = currentLots.filter(x =>
+        x.eventId === id ||
+        (!x.eventId && x.event === event.name)
+      );
+
+      for (const lot of related) {
+        await db.collection("lots").doc(lot.id).delete();
+      }
+
+      await db.collection("events").doc(id).delete();
+
+      alert("स्पर्धा आणि संबंधित Lots Delete झाले!");
+    } catch (err) {
+      alert("Error: " + err.message);
+    }
+  }
+});
+
+// Lots Edit / Delete
+$("lotList").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn || !isAdmin()) return;
+
+  const id = btn.dataset.id;
+  const lot = currentLots.find(x => x.id === id);
+  if (!lot) return;
+
+  if (btn.dataset.action === "edit-lot") {
+    editingLotId = id;
+    editingLotImage = lot.image || "";
+
+    $("lotWeight").value = lot.weight || "";
+
+    const matchingEvent = currentEvents.find(x =>
+      x.id === lot.eventId || x.name === lot.event
+    );
+
+    $("lotEvent").value = matchingEvent ? matchingEvent.id : "";
+
+    window.scrollTo(0, 0);
+  }
+
+  if (btn.dataset.action === "delete-lot") {
+    if (!confirm("हा Lots फोटो Delete करायचा आहे का?")) return;
+
+    try {
+      await db.collection("lots").doc(id).delete();
+      alert("Lots फोटो Delete झाला!");
+    } catch (err) {
+      alert("Error: " + err.message);
+    }
+  }
+});
+
+// Live Firestore updates
+db.collection("events")
+  .orderBy("createdAt", "desc")
+  .onSnapshot(snapshot => {
+    currentEvents = snapshot.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
+
+    renderEventOptions();
+    renderEvents();
+  }, err => {
+    $("eventList").textContent = "माहिती लोड झाली नाही: " + err.message;
+  });
+
+db.collection("lots")
+  .orderBy("createdAt", "desc")
+  .onSnapshot(snapshot => {
+    currentLots = snapshot.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
+
+    renderLots();
+  }, err => {
+    $("lotList").textContent = "माहिती लोड झाली नाही: " + err.message;
+  });
+
+auth.onAuthStateChanged(() => {
+  renderEvents();
+  renderLots();
+});
+;
+});
 
 function escapeHTML(value){
   return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
