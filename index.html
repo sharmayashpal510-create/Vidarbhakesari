@@ -157,14 +157,41 @@ function youtubeEmbed(url){
   }catch(e){return "";}
 }
 
-async function uploadImage(file,folder){
-  if(!file)return "";
-  if(file.size>8*1024*1024)throw new Error("फोटो 8 MB पेक्षा छोटी निवडा.");
-  const safeName=Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-  const ref=storage.ref(folder+"/"+safeName);
-  await ref.put(file);
-  return await ref.getDownloadURL();
+const CLOUDINARY_CLOUD_NAME = "yjbms0xr";
+const CLOUDINARY_UPLOAD_PRESET = "vidarbhakesari_unsigned";
+
+async function uploadImage(file, folder) {
+  if (!file) return "";
+
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please select an image file.");
+  }
+
+  if (file.size > 8 * 1024 * 1024) {
+    throw new Error("Image must be 8 MB or smaller.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+    {
+      method: "POST",
+      body: formData
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Image upload failed.");
+  }
+
+  return data.secure_url;
 }
+  
 
 auth.onAuthStateChanged(user=>{
   const isAdmin=!!user && user.uid===ADMIN_UID;
